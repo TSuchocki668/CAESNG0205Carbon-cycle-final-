@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: transparent; }
+
+#diagram-container {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  display: block;
+  margin: 0 auto;
+}
+svg { display: block; width: 100%; height: auto; }
+
+.clickable { cursor: pointer; }
+.node-rect { transition: filter 0.15s ease; }
+.clickable:hover .node-rect {
+  filter: brightness(1.14) drop-shadow(0 0 7px rgba(0,0,0,0.28));
+}
+.arrow-line { transition: opacity 0.15s ease; }
+.clickable:hover .arrow-line { opacity: 0.65; }
+.arrow-hit { fill: none; stroke: transparent; stroke-width: 18; }
+
+#popup {
+  display: none;
+  position: absolute;
+  width: 262px;
+  background: white;
+  border-radius: 9px;
+  box-shadow: 0 5px 24px rgba(0,0,0,0.15), 0 1px 5px rgba(0,0,0,0.07);
+  z-index: 100;
+  font-family: Georgia, 'Times New Roman', serif;
+  overflow: hidden;
+  animation: popIn 0.15s ease;
+}
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+#popup-bar { height: 7px; }
+#popup-inner { padding: 13px 14px 15px; }
+#popup-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#popup-title {
+  font-weight: bold;
+  font-size: 12.5px;
+  color: #1a1a1a;
+  line-height: 1.35;
+}
+#popup-close {
+  cursor: pointer;
+  font-size: 20px;
+  color: #bbb;
+  line-height: 1;
+  flex-shrink: 0;
+  user-select: none;
+}
+#popup-close:hover { color: #555; }
+#popup-content {
+  font-size: 11.5px;
+  color: #454545;
+  line-height: 1.68;
+}
+</style>
+</head>
+<body>
+<div id="diagram-container">
+
+<svg id="carbon-svg" viewBox="0 0 680 740" xmlns="http://www.w3.org/2000/svg" font-family="Georgia, 'Times New Roman', serif">
+<defs>
+  <marker id="mT" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+    <polygon points="0 0, 10 3.5, 0 7" fill="#2A9D8F"/>
+  </marker>
+  <marker id="mBl" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+    <polygon points="0 0, 10 3.5, 0 7" fill="#457B9D"/>
+  </marker>
+  <!-- Reverse blue marker for double-headed gas exchange arrow start -->
+  <marker id="mBlRev" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto">
+    <polygon points="10 0, 0 3.5, 10 7" fill="#457B9D"/>
+  </marker>
+  <marker id="mBr" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+    <polygon points="0 0, 10 3.5, 0 7" fill="#7A5C3A"/>
+  </marker>
+  <marker id="mM" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+    <polygon points="0 0, 10 3.5, 0 7" fill="#1A7A8C"/>
+  </marker>
+  <!-- Reversed path: Plants→Atm direction = uphill = readable left-to-right -->
+  <path id="photoPath" d="M 115 265 L 248 136"/>
+  <!-- Respiration path reversed (Atm→Animals direction = downhill but left-to-right) -->
+  <path id="respPath"  d="M 390 136 L 430 265"/>
+  <!-- Gas exchange path (Atm→Ocean = right-and-down) -->
+  <path id="gasPath"   d="M 408 119 L 512 265"/>
+  <!-- Reversed geological arc for inside-basket textPath (Atm→Sediment direction = left-to-right along arc) -->
+  <path id="geoPath"       d="M 248 136 C 55 645 508 645 508 494"/>
+  <!-- Death arrow paths for Decomposition textPath labels -->
+  <path id="deathLeftPath"   d="M 111 313 L 198 390"/>
+  <path id="deathRightPath"  d="M 298 390 L 417 313"/>
+  <!-- Decomposers→Atmosphere path for textPath labels -->
+  <path id="decomprespPath"  d="M 210 390 L 253 136"/>
+</defs>
+
+<!-- Background -->
+<rect width="680" height="740" fill="#FAFAF7"/>
+
+<!-- Subtle atmosphere zone tint -->
+<rect x="0" y="80" width="680" height="170" fill="#EAF3F8" opacity="0.25"/>
+
+<!-- Terrestrial biological loop highlight -->
+<rect x="38" y="253" width="458" height="200" rx="16" fill="#E8F6F4" opacity="0.45"/>
+<!-- Marine column highlight -->
+<rect x="502" y="253" width="170" height="282" rx="16" fill="#D6EEF5" opacity="0.40"/>
+
+<!-- ==============================
+     TITLE
+     ============================== -->
+<text x="340" y="34" text-anchor="middle" font-size="18" font-weight="bold" fill="#2C2C2C">The Carbon Cycle</text>
+<text x="340" y="54" text-anchor="middle" font-size="12" font-style="italic" fill="#555">Carbon cycles through air, living organisms, ocean, and rock at timescales from seconds to millions of years</text>
+<text x="340" y="71" text-anchor="middle" font-size="9" font-style="italic" fill="#aaa">Click any node or arrow to learn more</text>
+
+<!-- Zone labels -->
+<!-- TERRESTRIAL CYCLE: moved to y=245 — 20px above arrowhead at y=265 -->
+<text x="310" y="248" text-anchor="middle" font-size="9" font-weight="bold" fill="#2A9D8F" letter-spacing="0.5">TERRESTRIAL CYCLE</text>
+<text x="584" y="257" text-anchor="middle" font-size="9" font-weight="bold" fill="#1A7A8C" letter-spacing="0.5">MARINE CYCLE</text>
+
+<!-- ===================== NODES ===================== -->
+
+<!-- CO₂ in Atmosphere — top center hub -->
+<g id="node-atmosphere" class="clickable" onclick="showPopup('node-atmosphere', event)">
+  <rect x="208" y="88" width="200" height="48" rx="8" fill="#5B8FA8" class="node-rect"/>
+  <text x="308" y="108" text-anchor="middle" font-size="13" font-weight="bold" fill="white">CO&#x2082; in Atmosphere</text>
+  <text x="308" y="125" text-anchor="middle" font-size="10" font-style="italic" fill="#D4EAF5">shared hub of all cycles</text>
+</g>
+
+<!-- Plants — left, Earth surface level -->
+<g id="node-plants" class="clickable" onclick="showPopup('node-plants', event)">
+  <rect x="48" y="265" width="126" height="48" rx="8" fill="#2A9D8F" class="node-rect"/>
+  <text x="111" y="285" text-anchor="middle" font-size="13" font-weight="bold" fill="white">Plants</text>
+  <text x="111" y="302" text-anchor="middle" font-size="10" font-style="italic" fill="white">glucose, cellulose, wood</text>
+</g>
+
+<!-- Animals — center-right, Earth surface level -->
+<g id="node-animals" class="clickable" onclick="showPopup('node-animals', event)">
+  <rect x="356" y="265" width="122" height="48" rx="8" fill="#2A9D8F" class="node-rect"/>
+  <text x="417" y="285" text-anchor="middle" font-size="13" font-weight="bold" fill="white">Animals</text>
+  <text x="417" y="302" text-anchor="middle" font-size="10" font-style="italic" fill="white">muscle, bone, fat</text>
+</g>
+
+<!-- Ocean Surface — right, Earth surface level -->
+<g id="node-ocean" class="clickable" onclick="showPopup('node-ocean', event)">
+  <rect x="512" y="265" width="142" height="48" rx="8" fill="#457B9D" class="node-rect"/>
+  <text x="583" y="285" text-anchor="middle" font-size="13" font-weight="bold" fill="white">Ocean Surface</text>
+  <text x="583" y="302" text-anchor="middle" font-size="10" font-style="italic" fill="white">dissolved CO&#x2082;</text>
+</g>
+
+<!-- Decomposers — below surface, left-center -->
+<g id="node-decomposers" class="clickable" onclick="showPopup('node-decomposers', event)">
+  <rect x="183" y="390" width="134" height="48" rx="8" fill="#2A9D8F" class="node-rect"/>
+  <text x="250" y="410" text-anchor="middle" font-size="13" font-weight="bold" fill="white">Decomposers</text>
+  <text x="250" y="427" text-anchor="middle" font-size="10" font-style="italic" fill="white">bacteria and fungi</text>
+</g>
+
+<!-- Marine Organisms — below Ocean Surface -->
+<g id="node-marine" class="clickable" onclick="showPopup('node-marine', event)">
+  <rect x="512" y="375" width="142" height="48" rx="8" fill="#1A7A8C" class="node-rect"/>
+  <text x="583" y="395" text-anchor="middle" font-size="12" font-weight="bold" fill="white">Marine Organisms</text>
+  <text x="583" y="412" text-anchor="middle" font-size="10" font-style="italic" fill="#C8EAF0">shells, tissue, plankton</text>
+</g>
+
+<!-- Deep Sediment / Fossil Fuels -->
+<g id="node-sediment" class="clickable" onclick="showPopup('node-sediment', event)">
+  <rect x="508" y="468" width="158" height="52" rx="8" fill="#4A6572" class="node-rect"/>
+  <text x="587" y="489" text-anchor="middle" font-size="11" font-weight="bold" fill="white">Sediment / Fossil Fuels</text>
+  <text x="587" y="507" text-anchor="middle" font-size="10" font-style="italic" fill="#BDD5E0">long-term storage</text>
+</g>
+
+<!-- ===================== ARROWS ===================== -->
+
+<!-- PHOTOSYNTHESIS: Atmosphere → Plants
+     Label 1: centered on textPath, above arrow (dy="-7")
+     Label 2: "hours to days" centered below arrow (dy="10") — same path, opposite side -->
+<g id="arrow-photosynthesis" class="clickable" onclick="showPopup('arrow-photosynthesis', event)">
+  <path class="arrow-line" d="M 248 136 L 115 265" stroke="#2A9D8F" stroke-width="2.5" fill="none" marker-end="url(#mT)"/>
+  <path class="arrow-hit" d="M 248 136 L 115 265"/>
+  <text font-size="10" font-style="italic" fill="#2A9D8F" dy="-7" text-anchor="middle">
+    <textPath href="#photoPath" startOffset="50%">Photosynthesis</textPath>
+  </text>
+  <text font-size="9" fill="#2A9D8F" dy="10" text-anchor="middle">
+    <textPath href="#photoPath" startOffset="50%">hours to days</textPath>
+  </text>
+</g>
+
+<!-- RESPIRATION: Animals → Atmosphere
+     Label above Animals box, centered — clearly associated with the node it leaves -->
+<g id="arrow-animalresp" class="clickable" onclick="showPopup('arrow-animalresp', event)">
+  <path class="arrow-line" d="M 430 265 L 390 136" stroke="#2A9D8F" stroke-width="2.5" fill="none" marker-end="url(#mT)"/>
+  <path class="arrow-hit" d="M 430 265 L 390 136"/>
+  <text font-size="10" font-style="italic" fill="#2A9D8F" dy="-7" text-anchor="middle">
+    <textPath href="#respPath" startOffset="50%">Respiration</textPath>
+  </text>
+  <text font-size="9" fill="#2A9D8F" dy="10" text-anchor="middle">
+    <textPath href="#respPath" startOffset="50%">minutes to hours</textPath>
+  </text>
+</g>
+
+<!-- CONSUMPTION: Plants → Animals (horizontal) -->
+<g id="arrow-consumption" class="clickable" onclick="showPopup('arrow-consumption', event)">
+  <path class="arrow-line" d="M 174 289 L 356 289" stroke="#2A9D8F" stroke-width="2.5" fill="none" marker-end="url(#mT)"/>
+  <path class="arrow-hit" d="M 174 289 L 356 289"/>
+  <text x="295" y="279" text-anchor="middle" font-size="10" font-style="italic" fill="#2A9D8F">Consumption</text>
+</g>
+
+<!-- DEATH: Plants → Decomposers AND Animals → Decomposers
+     "Decomposition / months to years" runs as textPath along each arrow.
+     "Death and excretion" sits as a fixed label between Consumption and the death arrows. -->
+<g id="arrow-death" class="clickable" onclick="showPopup('arrow-death', event)">
+  <path class="arrow-line" d="M 111 313 L 198 390" stroke="#2A9D8F" stroke-width="2.5" fill="none" marker-end="url(#mT)"/>
+  <path class="arrow-hit" d="M 111 313 L 198 390"/>
+  <path class="arrow-line" d="M 417 313 L 298 390" stroke="#2A9D8F" stroke-width="2.5" fill="none" marker-end="url(#mT)"/>
+  <path class="arrow-hit" d="M 417 313 L 298 390"/>
+  <!-- Decomposition label on left arrow (Plants → Decomposers) -->
+  <text font-size="10" font-style="italic" fill="#2A9D8F" dy="-7" text-anchor="middle">
+    <textPath href="#deathLeftPath" startOffset="49%">Decomposition</textPath>
+  </text>
+  <text font-size="9" fill="#2A9D8F" dy="10" text-anchor="middle">
+    <textPath href="#deathLeftPath" startOffset="49%">months to years</textPath>
+  </text>
+  <!-- Decomposition label on right arrow (Animals → Decomposers) -->
+  <text font-size="10" font-style="italic" fill="#2A9D8F" dy="-7" text-anchor="middle">
+    <textPath href="#deathRightPath" startOffset="50%">Decomposition</textPath>
+  </text>
+  <text font-size="9" fill="#2A9D8F" dy="10" text-anchor="middle">
+    <textPath href="#deathRightPath" startOffset="50%">months to years</textPath>
+  </text>
+  <!-- Death and excretion: fixed label centered between Consumption and the death arrows -->
+  <text x="295" y="307" text-anchor="middle" font-size="10" font-style="italic" fill="#2A9D8F">Death</text>
+  <text x="295" y="319" text-anchor="middle" font-size="10" font-style="italic" fill="#2A9D8F">and excretion</text>
+</g>
+
+<!-- DECOMPOSITION: Decomposers → Atmosphere — labeled to mirror Respiration arrow -->
+<g id="arrow-decompresp" class="clickable" onclick="showPopup('arrow-decompresp', event)">
+  <path class="arrow-line" d="M 210 390 L 253 136" stroke="#2A9D8F" stroke-width="2.5" fill="none" marker-end="url(#mT)"/>
+  <path class="arrow-hit" d="M 210 390 L 253 136"/>
+  <text font-size="10" font-style="italic" fill="#2A9D8F" dy="-7" text-anchor="middle">
+    <textPath href="#decomprespPath" startOffset="25%">CO&#x2082; release</textPath>
+  </text>
+  <text font-size="9" fill="#2A9D8F" dy="10" text-anchor="middle">
+    <textPath href="#decomprespPath" startOffset="25%">months to years</textPath>
+  </text>
+</g>
+
+<!-- GAS EXCHANGE: Atmosphere ↔ Ocean Surface
+     Single double-headed dashed diagonal arrow. Label right of arrow, upper section. -->
+<g id="arrow-gasexchange" class="clickable" onclick="showPopup('arrow-gasexchange', event)">
+  <path class="arrow-line"
+    d="M 408 119 L 512 265"
+    stroke="#457B9D" stroke-width="2" stroke-dasharray="6,3" fill="none"
+    marker-start="url(#mBlRev)" marker-end="url(#mBl)"/>
+  <path class="arrow-hit" d="M 408 119 L 512 265"/>
+  <text font-size="10" font-style="italic" fill="#457B9D" dy="-7" text-anchor="middle">
+    <textPath href="#gasPath" startOffset="50%">Gas exchange</textPath>
+  </text>
+  <text font-size="9" fill="#457B9D" dy="10" text-anchor="middle">
+    <textPath href="#gasPath" startOffset="50%">days to centuries</textPath>
+  </text>
+</g>
+
+<!-- MARINE EXCHANGE: Ocean Surface ↔ Marine Organisms (short vertical bidirectional) -->
+<g id="arrow-marineexchange" class="clickable" onclick="showPopup('arrow-marineexchange', event)">
+  <path class="arrow-line" d="M 600 313 L 600 375" stroke="#1A7A8C" stroke-width="2" fill="none" marker-end="url(#mM)"/>
+  <path class="arrow-hit" d="M 600 313 L 600 375"/>
+  <path class="arrow-line" d="M 568 375 L 568 313" stroke="#1A7A8C" stroke-width="2" fill="none" marker-end="url(#mM)"/>
+  <path class="arrow-hit" d="M 568 375 L 568 313"/>
+  <text x="616" y="349" font-size="9" font-style="italic" fill="#1A7A8C">Uptake</text>
+  <text x="556" y="342" text-anchor="end" font-size="9" font-style="italic" fill="#1A7A8C">Nutrient</text>
+  <text x="556" y="354" text-anchor="end" font-size="9" font-style="italic" fill="#1A7A8C">return</text>
+</g>
+
+<!-- SINKING: Marine Organisms → Deep Sediment -->
+<g id="arrow-sinking" class="clickable" onclick="showPopup('arrow-sinking', event)">
+  <path class="arrow-line" d="M 583 423 L 583 468" stroke="#457B9D" stroke-width="2" fill="none" marker-end="url(#mBl)"/>
+  <path class="arrow-hit" d="M 583 423 L 583 468"/>
+  <text x="620" y="449" font-size="9" font-style="italic" fill="#457B9D">Sinking,</text>
+  <text x="620" y="461" font-size="9" fill="#457B9D">burial</text>
+</g>
+
+<!-- GEOLOGICAL RETURN: Deep Sediment → Atmosphere
+     Arc nadir at approx y=578, x=360. Text placed below the arc. -->
+<g id="arrow-geological" class="clickable" onclick="showPopup('arrow-geological', event)">
+  <path class="arrow-line" d="M 508 494 C 508 645 55 645 248 136" stroke="#7A5C3A" stroke-width="2" stroke-dasharray="8,4" fill="none" marker-end="url(#mBr)"/>
+  <path class="arrow-hit" d="M 508 494 C 508 645 55 645 248 136"/>
+  <!-- Text curves along the inside of the arc using reversed geoPath — stays inside the basket -->
+  <text font-size="10" font-style="italic" fill="#7A5C3A" dy="-14" text-anchor="middle">
+    <textPath href="#geoPath" startOffset="76%">Volcanic eruptions and tectonic uplift</textPath>
+  </text>
+  <text font-size="9" fill="#7A5C3A" dy="-3" text-anchor="middle">
+    <textPath href="#geoPath" startOffset="76%">tens to hundreds of millions of years</textPath>
+  </text>
+</g>
+
+<!-- ===================== LEGEND — shifted down to clear geological text ===================== -->
+<rect x="30" y="622" width="618" height="44" rx="7" fill="white" stroke="#ddd" stroke-width="1"/>
+
+<line x1="42"  y1="638" x2="70"  y2="638" stroke="#2A9D8F" stroke-width="2.5"/>
+<polygon points="70,634.5 80,638 70,641.5" fill="#2A9D8F"/>
+<text x="85" y="642" font-size="9" fill="#444">Biological cycling (seconds to years)</text>
+
+<line x1="296" y1="638" x2="324" y2="638" stroke="#1A7A8C" stroke-width="2"/>
+<polygon points="324,634.5 334,638 324,641.5" fill="#1A7A8C"/>
+<text x="339" y="642" font-size="9" fill="#444">Marine cycling</text>
+
+<line x1="445" y1="638" x2="473" y2="638" stroke="#457B9D" stroke-width="2" stroke-dasharray="6,3"/>
+<polygon points="473,634.5 483,638 473,641.5" fill="#457B9D"/>
+<text x="488" y="642" font-size="9" fill="#444">Atmosphere-ocean exchange</text>
+
+<line x1="42"  y1="656" x2="70"  y2="656" stroke="#7A5C3A" stroke-width="2" stroke-dasharray="8,4"/>
+<polygon points="70,652.5 80,656 70,659.5" fill="#7A5C3A"/>
+<text x="85" y="660" font-size="9" fill="#444">Geological return (millions of years)</text>
+
+<!-- Tagline -->
+<text x="10" y="726" text-anchor="start" font-size="11" font-style="italic" fill="#888">Environmental Science through Nature's Genius</text>
+
+</svg>
+
+<!-- Popup -->
+<div id="popup">
+  <div id="popup-bar"></div>
+  <div id="popup-inner">
+    <div id="popup-header">
+      <span id="popup-title"></span>
+      <span id="popup-close" onclick="closePopup()">&#215;</span>
+    </div>
+    <p id="popup-content"></p>
+  </div>
+</div>
+
+</div>
+
+<script>
+const popupData = {
+
+  'node-atmosphere': {
+    color: '#5B8FA8',
+    title: 'The Atmospheric Reservoir',
+    content: "Earth's atmosphere holds about 860 billion metric tons of carbon, mostly as CO₂. This is a small fraction of Earth's total carbon, but it is the most active form, moving quickly between systems and strongly influencing surface temperature.\n\nWhile CO₂ has fluctuated over geological time, it remained relatively stable for thousands of years, helping maintain the conditions that complex human societies depend on."
+  },
+
+  'node-plants': {
+    color: '#2A9D8F',
+    title: 'Plants as Carbon Builders',
+    content: "Every gram of wood, leaf, and root in a plant was recently carbon dioxide in the air. Through photosynthesis, plants convert CO₂ into sugars and build it into cellulose, lignin, fats, and proteins.\n\nPlants also release CO₂ through respiration, but over time they store more carbon than they return, especially in long-lived systems like forests."
+  },
+
+  'node-animals': {
+    color: '#2A9D8F',
+    title: 'Carbon in Motion',
+    content: "Animals cannot take in carbon directly from the atmosphere. Every carbon atom in their bodies comes from food, ultimately from photosynthesis.\n\nThrough feeding, movement, and respiration, animals transfer carbon through ecosystems and return much of it to the atmosphere as CO₂."
+  },
+
+  'node-decomposers': {
+    color: '#2A9D8F',
+    title: 'The Carbon Recyclers',
+    content: "Decomposers, mainly bacteria and fungi, return most biological carbon to the atmosphere. Without them, dead material would accumulate and carbon would remain locked away.\n\nDecomposition depends on temperature and moisture. In warm, wet environments it happens quickly, while in cold or dry conditions carbon can remain stored for centuries or longer. The vast peat deposits of northern latitudes hold carbon accumulated over thousands of years, making them significant long-term stores that are vulnerable to warming."
+  },
+
+  'node-ocean': {
+    color: '#457B9D',
+    title: 'The Ocean Carbon Store',
+    content: "The ocean holds about 50 times more carbon than the atmosphere, mostly as dissolved bicarbonate. CO₂ and dissolved forms constantly convert between each other.\n\nCold water absorbs more CO₂ than warm water. When CO₂ dissolves, it forms carbonic acid, contributing to ocean acidification and affecting organisms that build shells."
+  },
+
+  'node-marine': {
+    color: '#1A7A8C',
+    title: 'Marine Life as Carbon Architecture',
+    content: "Marine organisms store carbon in two ways: as organic carbon in tissues and as calcium carbonate in shells and skeletons.\n\nOver millions of years, accumulated shells form limestone and chalk, locking carbon into rock. The white cliffs of Dover are made almost entirely of these ancient marine remains."
+  },
+
+  'node-sediment': {
+    color: '#4A6572',
+    title: 'Carbon in Deep Time',
+    content: "When organisms are buried before decomposing, their carbon enters long-term storage. Over millions of years, this can form fossil fuels such as coal, oil, and natural gas.\n\nBurning these fuels releases carbon that took hundreds of millions of years to store, returning it to the atmosphere in decades."
+  },
+
+  'arrow-photosynthesis': {
+    color: '#2A9D8F',
+    title: 'Photosynthesis: Sunlight into Carbon',
+    content: "Photosynthesis is the main entry point for carbon into living systems. Plants and phytoplankton use sunlight to convert CO₂ and water into glucose.\n\nGlobally, this process removes about 120 billion metric tons of CO₂ each year, driving food webs, oxygen production, and carbon storage."
+  },
+
+  'arrow-animalresp': {
+    color: '#2A9D8F',
+    title: 'Respiration: The Fast Return',
+    content: "Respiration returns carbon to the atmosphere as CO₂ by breaking down glucose in cells. This process happens continuously in living organisms.\n\nThe carbon you exhale may be taken up again by plants within hours, forming a rapid biological loop. This speed stands in direct contrast to the geological timescales at the other end of the cycle."
+  },
+
+  'arrow-consumption': {
+    color: '#2A9D8F',
+    title: 'Carbon Through Food Chains',
+    content: "When animals eat plants or other animals, carbon moves through food webs. At each step, most carbon is released as CO₂ through respiration.\n\nThis inefficiency limits food chain length and keeps most carbon cycling quickly back to the atmosphere."
+  },
+
+  'arrow-death': {
+    color: '#2A9D8F',
+    title: 'From Living to Soil',
+    content: "When organisms die or release waste, their carbon enters the soil. Soil organic matter is a major carbon reservoir, holding more carbon globally than the atmosphere.\n\nIn cold or wet conditions, this carbon can persist for thousands of years, making soils an important long-term store."
+  },
+
+  'arrow-decompresp': {
+    color: '#2A9D8F',
+    title: 'Decomposition and Carbon Release',
+    content: "Decomposers break down organic matter, releasing CO₂ and returning carbon to the atmosphere. The speed of this process determines how long carbon remains in soil.\n\nIn oxygen-poor conditions, decomposition can also produce methane, a powerful greenhouse gas."
+  },
+
+  'arrow-gasexchange': {
+    color: '#457B9D',
+    title: 'The Atmosphere-Ocean Boundary',
+    content: "The ocean and atmosphere continuously exchange CO₂. The direction of flow depends on the difference in concentration between air and water.\n\nToday, the ocean absorbs about a quarter of human CO₂ emissions, though warming and acidification may reduce this capacity."
+  },
+
+  'arrow-marineexchange': {
+    color: '#1A7A8C',
+    title: 'Marine Life and Carbon Cycling',
+    content: "Phytoplankton absorb dissolved CO₂ and convert it into organic carbon through photosynthesis. Most of this carbon is quickly returned to the water through respiration and decomposition.\n\nDespite their small size, phytoplankton carry out about half of global photosynthesis."
+  },
+
+  'arrow-sinking': {
+    color: '#457B9D',
+    title: 'The Biological Carbon Pump',
+    content: "Some marine carbon sinks to the deep ocean before decomposing. This process, called the biological pump, stores carbon for centuries to millennia.\n\nIts strength depends on ecosystem structure and nutrient availability, linking ocean biology to long-term climate regulation."
+  },
+
+  'arrow-geological': {
+    color: '#7A5C3A',
+    title: 'Carbon Released from Deep Time',
+    content: "Carbon stored in deep rock returns to the active cycle through tectonic uplift and volcanic activity. Weathering and eruptions release CO₂ over millions of years.\n\nThese slow processes balance long-term carbon storage, operating on timescales that dwarf any changes occurring today."
+  }
+
+};
+
+function showPopup(id, event) {
+  event.stopPropagation();
+  const data = popupData[id];
+  if (!data) return;
+
+  document.getElementById('popup-bar').style.background = data.color;
+  document.getElementById('popup-title').textContent = data.title;
+  const contentEl = document.getElementById('popup-content');
+  contentEl.innerHTML = data.content
+    .split('\n\n')
+    .map(p => `<p style="margin-bottom:7px">${p}</p>`)
+    .join('');
+
+  const popup = document.getElementById('popup');
+  const container = document.getElementById('diagram-container');
+  const cRect = container.getBoundingClientRect();
+
+  let x = event.clientX - cRect.left;
+  let y = event.clientY - cRect.top;
+
+  const pw = 262, ph = 200;
+  x = (x + pw + 18 > cRect.width) ? x - pw - 12 : x + 14;
+  y = Math.max(6, Math.min(y - 20, cRect.height - ph - 6));
+
+  popup.style.left = x + 'px';
+  popup.style.top  = y + 'px';
+  popup.style.display = 'block';
+}
+
+function closePopup() {
+  document.getElementById('popup').style.display = 'none';
+}
+
+document.getElementById('diagram-container').addEventListener('click', function(e) {
+  const popup = document.getElementById('popup');
+  if (popup.style.display !== 'none' && !popup.contains(e.target)) {
+    closePopup();
+  }
+});
+</script>
+</body>
+</html>
